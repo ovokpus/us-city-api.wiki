@@ -52,7 +52,7 @@ app.listen(port, () => {
 
 Make sure to test this endpoint using a tool like Postman or a browser for simple GET requests, and ensure that your database is correctly set up and accessible.
 
-# /city accepts id and returns an array with single city
+# `/city` accepts id and returns an array with single city
 To modify your `/city` endpoint to accept an `id` parameter and return an array with a single city when this `id` is provided, you need to update the logic in your route handler. Here’s how you can do it:
 
 1. **Extract `id` from the Request Query**: Check if the `id` parameter is provided in the request query.
@@ -100,3 +100,77 @@ app.get('/city', async (req, res) => {
 - Test the endpoint with a valid `id` to see if it returns the correct city.
 - Test with an `id` that doesn't exist in your database to check if it returns an empty array.
 - Ensure that the endpoint still supports other functionalities (like pagination) when `id` is not provided.
+
+
+# Control flow of code
+
+Certainly! Let's break down the control flow of the updated `/city` endpoint in your Express application. This explanation assumes a basic understanding of JavaScript and Node.js with Express:
+
+1. **Start of Request Handling**: When a GET request is made to the `/city` endpoint, the corresponding route handler in your Express app is invoked.
+
+   ```javascript
+   app.get('/city', async (req, res) => {
+       // ...
+   });
+   ```
+
+2. **Extracting Query Parameters**: The handler first attempts to extract query parameters from the request. In this case, it looks for an `id` parameter.
+
+   ```javascript
+   const id = parseInt(req.query.id, 10);
+   ```
+
+   - `req.query.id` gets the `id` parameter from the query string of the request URL.
+   - `parseInt` is used to convert this `id` to an integer for use in the SQL query.
+
+3. **Checking `id` Validity**: The code checks if `id` is a valid number and greater than 0. This is important for two reasons:
+   
+   - To ensure that the `id` parameter is present and correctly formatted as a number.
+   - To prevent SQL injection and other forms of malicious input.
+
+   ```javascript
+   if (!isNaN(id) && id > 0) {
+       // ...
+   }
+   ```
+
+4. **Building the SQL Query**: Depending on whether a valid `id` is provided, the SQL query is constructed differently:
+
+   - **With Valid `id`**: If `id` is valid, the query is tailored to return only the city with that specific `id`. A `WHERE` clause is added to the query to filter by `id`.
+     
+     ```javascript
+     query += ' WHERE id = $1';
+     queryParams.push(id);
+     ```
+
+   - **Without `id` or Invalid `id`**: If `id` is not provided or is invalid (e.g., a non-numeric value, or a negative number), the code can include logic for other functionalities, like handling pagination (not shown in the snippet).
+
+5. **Executing the SQL Query**: The query is then executed against the PostgreSQL database.
+
+   ```javascript
+   const { rows } = await pool.query(query, queryParams);
+   ```
+
+   - `pool.query` executes the SQL query. `queryParams` contains the parameters for the query (in this case, the `id` if provided).
+   - This is an asynchronous operation (`await` is used), meaning the code will wait for the query to complete before moving on.
+
+6. **Sending the Response**: Finally, the result of the query (`rows`) is sent back to the client in JSON format.
+
+   ```javascript
+   res.json(rows);
+   ```
+
+   - If a valid `id` was provided and a matching city is found, `rows` will contain an array with a single city object.
+   - If no city matches the `id`, `rows` will be an empty array.
+   - If `id` was not provided or was invalid, and if other query parameters like pagination were handled, `rows` will contain the corresponding set of cities.
+
+7. **Error Handling**: If any error occurs during this process (like a database connection issue), an error message is logged, and a server error response is sent back to the client.
+
+   ```javascript
+   } catch (err) {
+       console.error(err);
+       res.status(500).send('Server Error');
+   }
+   ```
+
+This flow ensures that your `/city` endpoint can flexibly handle requests either to fetch a specific city by `id` or to perform other operations like listing cities with pagination, based on the provided query parameters.
