@@ -174,3 +174,74 @@ Certainly! Let's break down the control flow of the updated `/city` endpoint in 
    ```
 
 This flow ensures that your `/city` endpoint can flexibly handle requests either to fetch a specific city by `id` or to perform other operations like listing cities with pagination, based on the provided query parameters.
+
+# `/city` accepts state_id and returns an array of cities
+
+To update your `/city` endpoint to accept a `state_id` parameter and return an array of cities corresponding to that state, you'll need to modify the route to handle this new query parameter. This involves adding logic to your SQL query to filter the cities based on the provided `state_id`. Here's how you can implement this:
+
+```javascript
+const express = require('express');
+require('dotenv').config();
+const { Pool } = require('pg');
+const app = express();
+const port = 3000;
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL
+});
+
+app.get('/city', async (req, res) => {
+  try {
+    let query = 'SELECT id, name AS city FROM uscitymapapi_us_cities_ovokpus';
+    const queryParams = [];
+    
+    const id = parseInt(req.query.id, 10);
+    const page_num = parseInt(req.query.page_num, 10);
+    const page_size = parseInt(req.query.page_size, 10);
+    const state_id = req.query.state_id;
+
+    if (!isNaN(id) && id > 0) {
+      query += ' WHERE id = $1';
+      queryParams.push(id);
+    } else if (state_id) {
+      query += ' WHERE state_id = $1';
+      queryParams.push(state_id);
+    } else if (!isNaN(page_num) && !isNaN(page_size) && page_num > 0 && page_size > 0) {
+      const offset = (page_num - 1) * page_size;
+      query += ' ORDER BY id LIMIT $1 OFFSET $2';
+      queryParams.push(page_size, offset);
+    }
+
+    const { rows } = await pool.query(query, queryParams);
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Server Error');
+  }
+});
+
+app.listen(port, () => {
+  console.log(`Server running on port ${port}`);
+});
+```
+
+### Explanation:
+
+- **New Query Parameter**: The code now extracts the `state_id` from the request query string.
+
+- **Query Modification for `state_id`**: If `state_id` is provided, the SQL query is modified to include a `WHERE` clause that filters the results by the provided `state_id`.
+
+- **Handling Multiple Conditions**: The code is structured to handle different scenarios: 
+  - If `id` is provided, it returns the city with that `id`.
+  - If `state_id` is provided, it returns cities from that state.
+  - If neither is provided but pagination parameters (`page_num` and `page_size`) are, it returns a paginated list of cities.
+  - The conditions are mutually exclusive in this setup.
+
+- **Returning the Result**: The result is returned as an array of city objects. Each object contains the `id` and `city` (name of the city).
+
+### Testing:
+
+- Test the endpoint by providing a `state_id` to see if it correctly returns cities from that state.
+- Also, test with different combinations of query parameters (like `id`, `page_num`, `page_size`) to ensure all functionalities work as expected.
+
+This implementation should allow your `/city` endpoint to handle requests flexibly, returning cities based on `id`, `state_id`, or with pagination.
